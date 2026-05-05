@@ -1,0 +1,36 @@
+<resources>
+    <string name="app_name">Sahyadri Samrakshane</string>
+    <string name="subtitle">Forest Sentinel – Report an Ecological Alert</string>
+
+    <string name="latitude_label">Latitude: %1$.6f</string>
+    <string name="longitude_label">Longitude: %1$.6f</string>
+    <string name="latitude_empty">Latitude: —</string>
+    <string name="longitude_empty">Longitude: —</string>
+
+    <string name="btn_capture">📷 Capture Photo</string>
+    <string name="btn_location">📍 Get Location</string>
+    <string name="btn_view_alerts">📊 View My Alerts</string>
+    <string name="btn_education">📖 Education &amp; Tips</string>
+    <string name="btn_send_alert">🚨 Send Alert</string>
+    <string name="btn_sending">Sending…</string>
+
+    <string name="photo_captured">Photo captured!</string>
+    <string name="location_captured">Location captured!</string>
+    <string name="location_error">Could not get location. Try outdoors.</string>
+    <string name="alert_sent_success">✅ Alert sent! Forest guards notified.</string>
+    <string name="alert_sync_later">⚠️ Saved locally. Will sync when signal returns.</string>
+
+    <string name="error_select_type">Please select an alert type</string>
+    <string name="error_capture_photo">Please capture a photo first</string>
+    <string name="error_get_location">Please get your location first</string>
+
+    <string name="title_my_alerts">🌿 My Alerts</string>
+    <string name="no_alerts">No alerts reported yet.</string>
+    <string name="status_label">Status: %1$s</string>
+    <string name="date_label">Date: %1$s</string>
+    <string name="location_display">Location: %1$.4f, %2$.4f</string>
+
+    <string name="edu_title">📖 Eco-Friendly Guidelines</string>
+    <string name="edu_intro">Protect the Western Ghats (Sahyadri)</string>
+    <string name="edu_tips">1. Leave No Trace: Take your trash back with you.\n2. Quiet Zone: Avoid loud music; it disturbs wildlife.\n3. No Fire: Never light campfires in the forest.\n4. Stay on Trails: Off-trail walking damages rare flora.\n5. Wildlife: Observe from a distance. Never feed animals.</string>
+</resources>

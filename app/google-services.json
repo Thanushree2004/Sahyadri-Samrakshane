@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1085746467071",
+    "project_id": "sahyadrisamrakshane-d0b96",
+    "storage_bucket": "sahyadrisamrakshane-d0b96.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1085746467071:android:ddbee6c7ab1d76a5fe3cca",
+        "android_client_info": {
+          "package_name": "com.example.sahyadri"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAGYBdviDMXjor9n507WY-Q3xSuWpL1EVk"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

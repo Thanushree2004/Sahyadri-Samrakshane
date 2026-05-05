@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="black">#FF000000</color>
+    <color name="white">#FFFFFFFF</color>
+
+    <!-- Nature Theme -->
+    <color name="nature_bg">#F1F8E9</color>
+    <color name="nature_header">#2E7D32</color>
+    <color name="nature_subtitle">#558B2F</color>
+    <color name="nature_button">#1B5E20</color>
+    <color name="nature_button_location">#00695C</color>
+    <color name="nature_card_bg">#DCEDC8</color>
+    <color name="nature_text">#1B5E20</color>
+    <color name="alert_red">#D32F2F</color>
+    <color name="image_placeholder">#C8E6C9</color>
+</resources>
