@@ -5,8 +5,6 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
-import android.os.Handler
-import android.os.Looper
 import android.view.View
 import android.widget.*
 import androidx.activity.result.contract.ActivityResultContracts
@@ -14,22 +12,16 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
-import com.google.android.gms.location.FusedLocationProviderClient
-import com.google.android.gms.location.LocationServices
+import com.google.android.gms.location.*
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreSettings
 import java.io.File
-import java.text.SimpleDateFormat
 import java.util.*
 
 class MainActivity : AppCompatActivity() {
 
     private lateinit var spinner: Spinner
-    private lateinit var btnCamera: Button
-    private lateinit var btnLocation: Button
     private lateinit var btnSend: Button
-    private lateinit var btnViewStatus: Button
-    private lateinit var btnEducation: Button
     private lateinit var imageView: ImageView
     private lateinit var tvLatitude: TextView
     private lateinit var tvLongitude: TextView
@@ -42,140 +34,127 @@ class MainActivity : AppCompatActivity() {
     private lateinit var fusedLocationClient: FusedLocationProviderClient
     private lateinit var firestore: FirebaseFirestore
 
-    private val takePictureLauncher =
-        registerForActivityResult(ActivityResultContracts.TakePicture()) { success ->
-            if (success && capturedImageUri != null) {
-                imageView.setImageURI(capturedImageUri)
-                Toast.makeText(this, R.string.photo_captured, Toast.LENGTH_SHORT).show()
-                // Requirement: Automatic capture of coordinate when photo is taken
-                fetchLocation()
-            }
+    private val takePictureLauncher = registerForActivityResult(ActivityResultContracts.TakePicture()) { success ->
+        if (success && capturedImageUri != null) {
+            imageView.setImageURI(capturedImageUri)
+            Toast.makeText(this, R.string.photo_captured, Toast.LENGTH_SHORT).show()
+            // Ensure location is being fetched or retry if not yet available
+            if (latitude == null) fetchHighPrecisionLocation()
         }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
-        // UI Binding
-        spinner = findViewById(R.id.spinner)
-        btnCamera = findViewById(R.id.btnCamera)
-        btnLocation = findViewById(R.id.btnLocation)
-        btnSend = findViewById(R.id.btnSend)
-        btnViewStatus = findViewById(R.id.btnViewStatus)
-        btnEducation = findViewById(R.id.btnEducation)
-        imageView = findViewById(R.id.imageView)
-        tvLatitude = findViewById(R.id.tvLatitude)
-        tvLongitude = findViewById(R.id.tvLongitude)
-
         fusedLocationClient = LocationServices.getFusedLocationProviderClient(this)
-        
-        // Firestore setup with offline persistence (Requirement: Work with low signal)
         firestore = FirebaseFirestore.getInstance()
+
+        // Offline Persistence
         val settings = FirebaseFirestoreSettings.Builder()
             .setPersistenceEnabled(true)
             .build()
         firestore.firestoreSettings = settings
 
-        setupSpinner()
-        setupButtons()
+        initUI()
     }
 
-    private fun fetchLocation() {
-        if (ActivityCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION)
-            != PackageManager.PERMISSION_GRANTED) {
+    private fun initUI() {
+        spinner = findViewById(R.id.spinner)
+        btnSend = findViewById(R.id.btnSend)
+        imageView = findViewById(R.id.imageView)
+        tvLatitude = findViewById(R.id.tvLatitude)
+        tvLongitude = findViewById(R.id.tvLongitude)
+
+        setupSpinner()
+
+        findViewById<Button>(R.id.btnCamera).setOnClickListener { 
+            checkPermissionsAndLaunch() 
+        }
+        
+        findViewById<Button>(R.id.btnViewStatus).setOnClickListener {
+            startActivity(Intent(this, AlertStatusActivity::class.java))
+        }
+        findViewById<Button>(R.id.btnEducation).setOnClickListener {
+            startActivity(Intent(this, EducationActivity::class.java))
+        }
+        btnSend.setOnClickListener { sendAlert() }
+    }
+
+    private fun checkPermissionsAndLaunch() {
+        val cameraPerm = ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA)
+        val locationPerm = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION)
+
+        if (cameraPerm == PackageManager.PERMISSION_GRANTED && locationPerm == PackageManager.PERMISSION_GRANTED) {
+            launchCamera()
+            fetchHighPrecisionLocation() 
+        } else {
             ActivityCompat.requestPermissions(
-                this,
-                arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION),
+                this, 
+                arrayOf(Manifest.permission.CAMERA, Manifest.permission.ACCESS_FINE_LOCATION), 
                 1001
             )
+        }
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 1001) {
+            val cameraGranted = grantResults.getOrNull(0) == PackageManager.PERMISSION_GRANTED
+            val locationGranted = grantResults.getOrNull(1) == PackageManager.PERMISSION_GRANTED
+            
+            if (cameraGranted) {
+                launchCamera()
+            }
+            if (locationGranted) {
+                fetchHighPrecisionLocation()
+            }
+        }
+    }
+
+    private fun fetchHighPrecisionLocation() {
+        if (ActivityCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
             return
         }
 
-        fusedLocationClient.lastLocation.addOnSuccessListener { location ->
-            if (location != null) {
-                latitude = location.latitude
-                longitude = location.longitude
-                tvLatitude.text = getString(R.string.latitude_label, latitude)
-                tvLongitude.text = getString(R.string.longitude_label, longitude)
-                Toast.makeText(this, R.string.location_captured, Toast.LENGTH_SHORT).show()
-            } else {
-                Toast.makeText(this, R.string.location_error, Toast.LENGTH_LONG).show()
+        tvLatitude.text = getString(R.string.location_loading)
+        tvLongitude.text = ""
+
+        fusedLocationClient.getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, null)
+            .addOnSuccessListener { location ->
+                location?.let {
+                    latitude = it.latitude
+                    longitude = it.longitude
+                    tvLatitude.text = getString(R.string.latitude_label, latitude)
+                    tvLongitude.text = getString(R.string.longitude_label, longitude)
+                } ?: run {
+                    tvLatitude.text = getString(R.string.latitude_empty)
+                    tvLongitude.text = getString(R.string.longitude_empty)
+                    Toast.makeText(this, R.string.location_error, Toast.LENGTH_SHORT).show()
+                }
             }
-        }
-    }
-
-    private fun setupSpinner() {
-        val alertTypes = listOf(
-            "Select Alert Type",
-            "Forest Fire",
-            "Landslide",
-            "Illegal Tree Cutting",
-            "Wildlife Sighting"
-        )
-
-        val adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, alertTypes)
-        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
-        spinner.adapter = adapter
-
-        spinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
-            override fun onItemSelected(parent: AdapterView<*>, view: View?, pos: Int, id: Long) {
-                selectedAlertType = if (pos == 0) "" else alertTypes[pos]
+            .addOnFailureListener {
+                tvLatitude.text = getString(R.string.latitude_empty)
+                tvLongitude.text = getString(R.string.longitude_empty)
             }
-
-            override fun onNothingSelected(parent: AdapterView<*>) {}
-        }
-    }
-
-    private fun setupButtons() {
-        btnCamera.setOnClickListener {
-            if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA)
-                == PackageManager.PERMISSION_GRANTED) {
-                launchCamera()
-            } else {
-                ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.CAMERA), 1002)
-            }
-        }
-
-        btnLocation.setOnClickListener {
-            fetchLocation()
-        }
-
-        btnViewStatus.setOnClickListener {
-            startActivity(Intent(this, AlertStatusActivity::class.java))
-        }
-
-        btnEducation.setOnClickListener {
-            startActivity(Intent(this, EducationActivity::class.java))
-        }
-
-        btnSend.setOnClickListener {
-            sendAlert()
-        }
     }
 
     private fun launchCamera() {
-        val storageDir = getExternalFilesDir(null) ?: return
-        val file = File(
-            storageDir,
-            "alert_${SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())}.jpg"
-        )
-
+        val file = File(getExternalFilesDir(null), "alert_${System.currentTimeMillis()}.jpg")
         val uri = FileProvider.getUriForFile(this, "${packageName}.provider", file)
         capturedImageUri = uri
         takePictureLauncher.launch(uri)
     }
 
     private fun sendAlert() {
-        if (selectedAlertType.isEmpty()) {
-            Toast.makeText(this, R.string.error_select_type, Toast.LENGTH_SHORT).show()
-            return
-        }
-        if (capturedImageUri == null) {
-            Toast.makeText(this, R.string.error_capture_photo, Toast.LENGTH_SHORT).show()
-            return
-        }
-        if (latitude == null) {
-            Toast.makeText(this, R.string.error_get_location, Toast.LENGTH_SHORT).show()
+        if (selectedAlertType.isEmpty() || capturedImageUri == null || latitude == null) {
+            val errorMsg = when {
+                selectedAlertType.isEmpty() -> getString(R.string.error_select_type)
+                capturedImageUri == null -> getString(R.string.error_capture_photo)
+                latitude == null -> getString(R.string.error_get_location)
+                else -> "Complete all fields first"
+            }
+            Toast.makeText(this, errorMsg, Toast.LENGTH_SHORT).show()
             return
         }
 
@@ -183,13 +162,12 @@ class MainActivity : AppCompatActivity() {
             "alertType" to selectedAlertType,
             "latitude" to latitude,
             "longitude" to longitude,
-            "status" to "Reported", // Initial Status: Reported (per Requirement)
-            "timestamp" to System.currentTimeMillis(),
-            "imageUri" to capturedImageUri.toString()
+            "status" to "Reported",
+            "timestamp" to System.currentTimeMillis()
         )
 
         btnSend.isEnabled = false
-        btnSend.setText(R.string.btn_sending)
+        btnSend.text = getString(R.string.btn_sending)
 
         firestore.collection("alerts").add(alert)
             .addOnSuccessListener {
@@ -197,37 +175,31 @@ class MainActivity : AppCompatActivity() {
                 resetForm()
             }
             .addOnFailureListener {
-                // Requirement: Cache the report and send when signal returns. 
-                // Firestore handles this automatically with persistence enabled.
                 Toast.makeText(this, R.string.alert_sync_later, Toast.LENGTH_LONG).show()
                 resetForm()
             }
     }
 
     private fun resetForm() {
-        capturedImageUri = null
-        latitude = null
-        longitude = null
-        selectedAlertType = ""
+        latitude = null; longitude = null; capturedImageUri = null
         imageView.setImageDrawable(null)
-        tvLatitude.setText(R.string.latitude_empty)
-        tvLongitude.setText(R.string.longitude_empty)
+        tvLatitude.text = getString(R.string.latitude_empty)
+        tvLongitude.text = getString(R.string.longitude_empty)
         spinner.setSelection(0)
         btnSend.isEnabled = true
-        btnSend.setText(R.string.btn_send_alert)
+        btnSend.text = getString(R.string.btn_send_alert)
     }
 
-    override fun onRequestPermissionsResult(
-        requestCode: Int,
-        permissions: Array<out String>,
-        grantResults: IntArray
-    ) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-            when (requestCode) {
-                1001 -> fetchLocation()
-                1002 -> launchCamera()
+    private fun setupSpinner() {
+        val types = listOf("Select Alert Type", "Forest Fire", "Landslide", "Illegal Tree Cutting", "Wildlife Sighting")
+        val adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, types)
+        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+        spinner.adapter = adapter
+        spinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(p0: AdapterView<*>?, p1: View?, pos: Int, p3: Long) {
+                selectedAlertType = if (pos == 0) "" else types[pos]
             }
+            override fun onNothingSelected(p0: AdapterView<*>?) {}
         }
     }
 }
